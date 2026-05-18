@@ -2,14 +2,15 @@ import React from 'react';
 import { useState, useEffect } from 'react'
 import { Button, Input, Radio } from '@dhis2/ui';
 import { IFormFieldPluginProps } from '../Plugin.types';
-import { convertToFHIRBundle, extractPersonFromFHIR } from '../utils/fhirUtils';
+import { extractPersonFromRawJSON, extractPersonFromFHIR } from '../utils/fhirUtils';
 import {extractEnrollmentData} from '../utils/trackerUtils';
+import useConfig from '../utils/useConfig';
 
 const HealthIdSearch = ({
     setFieldValue
 }: IFormFieldPluginProps) => {
 
-    // Identifier systems
+    /*// Identifier systems
     interface Identifier {
         "label": string
         "system": string
@@ -19,59 +20,24 @@ const HealthIdSearch = ({
         "contentType": string
         "queryString": string
         "successAction": string
-    }
+    }*/
 
     // Datastore config
-    interface Config {
+    /*interface Config {
         identifiers: Record<string, Identifier>
         healthIdSystemKey:string
-    }
+    }*/
 
-    const [config, setConfig] = useState<Config | null>(null)
-    const [basePath, setBasePath] = useState<string>('')
+    const { config, basePath} = useConfig()
     const [enteredId, setEnteredId] = useState("");
     const [idType, setIdType] = useState<string>('')
     const [message, setMessage] = useState<string>('')
     const [loading, setLoading] = useState<boolean>(true)
     const [error, setError] = useState<string | null>(null)
     const [actionLink, setActionLink] = useState<React.ReactNode>(null)
-    
+
     useEffect(() => {
-
-        const pathname = window.location.pathname
-        let base = '/' + pathname.split('/').filter(Boolean)[0]
-        if (base === '/api') base = ''
-        
-        setBasePath(base)
-
-        const params = new URLSearchParams(window.location.search)
-        const mode   = params.get('mode')?.toLowerCase() || ''
-        setMode(mode)
-
-        // Fetch config from datastore 'healthidconnect/config'
-        const fetchConfig = async () => {
-            try {
-                setLoading(true)
-                const response = await fetch(`${base}/api/dataStore/healthidconnect/config`)
-                const data = await response.json()
-
-                setConfig(data)
-
-                const healthidKey = data.healthIdSystemKey || null
-
-                if (!healthidKey) {
-                    setError('Health ID system is not configured...')
-                }
-
-            } catch (err) {
-                setError("Failed to fetch config. Make sure the 'healthidconnect/config' is properly set up.")
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchConfig()
-
+        setLoading(false)
     }, [])
 
     const fetchExternalData = async () => {
@@ -107,58 +73,58 @@ const HealthIdSearch = ({
     }
 
     const populateAttributeFields = async (person: Record<string, any>) => {
-                
-        if(!person){
-            setMessage("No match found...")
-            clearFields()
-        }else{
-            setMessage("Match found, data loaded...")
-            const healthIdSystemFromConfig = config.identifiers[config.healthIdSystemKey].system
-            setFieldValue({
-                fieldId: 'healthId',
-                value: person.identifiers[healthIdSystemFromConfig]
-            });
-
-            setFieldValue({
-                fieldId: 'firstName',
-                value: person.firstName.split(" ")[0]
-            });
-
-            setFieldValue({
-                fieldId: 'middleName',
-                value: person.firstName.split(" ")[1]
-            });
-
-            setFieldValue({
-                fieldId: 'lastName',
-                value: person.lastName
-            });
-
-            setFieldValue({
-                fieldId: 'birthDate',
-                value: {date: person.birthDate}
-            });
-
-            setFieldValue({
-                fieldId: 'gender',
-                value: person.gender
-            });
-
-            setFieldValue({
-                fieldId: 'address',
-                value: person.address
-            });
-
-            setFieldValue({
-                fieldId: 'phone',
-                value: person.phone
-            });
-
-            setFieldValue({
-                fieldId: 'email',
-                value: person.email
-            });
+        //console.log(config.healthIdSystemKey)
+        const healthIdSystemFromConfig = config.identifiers[config.healthIdSystemKey].system
+        
+        if(!healthIdSystemFromConfig){
+            setMessage('Health ID system is not configured properly.')
+            return
         }
+
+        setFieldValue({
+            fieldId: 'healthId',
+            value: person.identifiers[healthIdSystemFromConfig]
+        });
+
+        setFieldValue({
+            fieldId: 'firstName',
+            value: person.firstName.split(" ")[0]
+        });
+
+        setFieldValue({
+            fieldId: 'middleName',
+            value: person.firstName.split(" ")[1]
+        });
+
+        setFieldValue({
+            fieldId: 'lastName',
+            value: person.lastName
+        });
+
+        setFieldValue({
+            fieldId: 'birthDate',
+            value: {date: person.birthDate}
+        });
+
+        setFieldValue({
+            fieldId: 'gender',
+            value: person.gender
+        });
+
+        setFieldValue({
+            fieldId: 'address',
+            value: person.address
+        });
+
+        setFieldValue({
+            fieldId: 'phone',
+            value: person.phone
+        });
+
+        setFieldValue({
+            fieldId: 'email',
+            value: person.email
+        });
 
         setTimeout(() => {
             setMessage('')
@@ -182,27 +148,28 @@ const HealthIdSearch = ({
         const rawData = await fetchExternalData()
 
         var bundle: any
+        var person: Record<string, any>
 
         if (rawData.resourceType === 'Bundle') {
+            // rawData is already a FHIR bundle
             bundle = rawData
+            person = extractPersonFromFHIR(rawData)
         } else {
-            // Non-FHIR — convert first
+            // Non-FHIR
             let selectedConfig:Record<any,any> = config.identifiers[idType]
-            let fhirMap = selectedConfig['fhirMap'] || null
-            const identifierSystem = selectedConfig.system || null
+            let attributeMap = selectedConfig['attributeMap'] || null
+            //const identifierSystem = selectedConfig.system || null
 
-            bundle = convertToFHIRBundle(
-                rawData,
-                fhirMap,
-                identifierSystem
-            )
+            person = extractPersonFromRawJSON( rawData, attributeMap )
         }
-        if (!bundle) {
+        console.log(person)
+        /*if (!bundle) {
             setMessage('No match found.')
             clearFields()
             return
-        }
-        const person = extractPersonFromFHIR(bundle)
+        }*/
+
+        //const person = extractPersonFromFHIR(bundle)
 
         if (!person){
             setMessage('No match found...')
@@ -210,6 +177,7 @@ const HealthIdSearch = ({
             return
         }
 
+        setMessage("Match found, running action...")
         const successAction = config.identifiers[idType].successAction || null
         const [actionName, actionArgs] = successAction ? successAction.split(':') : [null, null]
 
@@ -224,16 +192,17 @@ const HealthIdSearch = ({
                 break
             case 'showlink':
                 const linkUrl = actionArgs || ''
+                
                 if (linkUrl) {
                     const enrollmentData = await extractEnrollmentData(rawData.trackedEntities[0].enrollments[0])
-                    console.log(enrollmentData)
+                    console.log('EnrollmentData for dashboard Link:', enrollmentData)
                               
                     if(!rawData.trackedEntities[0]){
                         setMessage('No enrollment found for this person.')
                         return
                     }
 
-                    linkUrl
+                    const finalLinkUrl = linkUrl
                         .replaceAll("{id}", enteredId)
                         .replaceAll("{enrollmentId}", enrollmentData.enrollmentId)
                         .replaceAll("{programId}", enrollmentData.programId)
@@ -243,7 +212,7 @@ const HealthIdSearch = ({
                     setActionLink(
                         <span>
                             <span>🔗</span>
-                            <a href={linkUrl} target="_blank" rel="noreferrer"
+                            <a href={finalLinkUrl} target="_blank" rel="noreferrer"
                             style={{ color: '#1a6bb5', fontWeight: 600, fontSize: '13px' }}>
                                 View Patient Dashboard
                             </a>
