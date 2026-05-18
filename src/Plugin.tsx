@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { Button, Input, Radio } from '@dhis2/ui';
 import { IFormFieldPluginProps } from './Plugin.types';
 import { convertToFHIRBundle, extractPersonFromFHIR } from './utils/fhirUtils';
-import {fetchEnrollmentBySystemId} from './utils/trackerUtils';
+import {extractEnrollmentData} from './utils/trackerUtils';
 
 const Plugin = ({
     values,
@@ -222,10 +222,8 @@ const Plugin = ({
             case 'showlink':
                 const linkUrl = actionArgs || ''
                 if (linkUrl) {
-                    const enrollmentData = rawData.trackedEntities[0]
-                    
-                    //const enrollmentData = await fetchEnrollmentBySystemId(basePath, person.identifiers[config.identifiers[config.healthIdSystemKey].system], config)
-                    
+                    const enrollmentData = await extractEnrollmentData(rawData.trackedEntities[0].enrollments[0])
+                                        
                     if(!rawData.trackedEntities[0]){
                         setMessage('No enrollment found for this person.')
                         return
@@ -233,10 +231,11 @@ const Plugin = ({
 
                     linkUrl
                         .replaceAll("{id}", enteredId)
-                        .replaceAll("{enrollmentId}", rawData.trackedEntities[0].enrollmentId)
+                        .replaceAll("{enrollmentId}", enrollmentData.enrollmentId)
                         .replaceAll("{programId}", enrollmentData.programId)
                         .replaceAll("{orgUnitId}", enrollmentData.orgUnitId)
                         .replaceAll("{teiId}", enrollmentData.teiId)
+
                     setActionLink(
                         <span>
                             <span>🔗</span>
