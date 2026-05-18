@@ -16,7 +16,7 @@ export const extractEnrollmentData = async (
         const enrollmentId = trackedEntities["enrollment"]
         const programId = trackedEntities["program"]
         const orgUnitId = trackedEntities["orgUnit"]
-
+        
         return {
             enrollmentId: enrollmentId  || '',
             programId:    programId     || '',
