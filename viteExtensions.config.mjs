@@ -1,9 +1,13 @@
+import fs from 'fs'
+import path from 'path'
 import { createRequire } from 'module'
 
 const require = createRequire(import.meta.url)
 const httpProxy = require('http-proxy')
 
 const PROXY_PREFIX = '/dhis2-proxy'
+const DOWNLOAD_PREFIX = '/download/'
+const BUNDLE_DIR = path.resolve(process.cwd(), 'build', 'bundle')
 const DEFAULT_PROXY_TARGET =
     process.env.DHIS2_PROXY_TARGET || 'https://ocl.hmis.gov.np/ephc'
 
@@ -151,6 +155,47 @@ const dhis2DevProxyPlugin = () => ({
                     })
                 )
             }
+        })
+
+        server.middlewares.use((req, res, next) => {
+            if (!req.url || !req.url.startsWith(DOWNLOAD_PREFIX)) {
+                return next()
+            }
+
+            const rawName = decodeURIComponent(
+                req.url.slice(DOWNLOAD_PREFIX.length).split('?')[0]
+            )
+            const fileName = path.basename(rawName)
+
+            if (!fileName || !fileName.endsWith('.zip')) {
+                res.statusCode = 404
+                res.end('Not found')
+                return
+            }
+
+            const filePath = path.join(BUNDLE_DIR, fileName)
+            if (!fs.existsSync(filePath)) {
+                res.statusCode = 404
+                res.end('Bundle not found. Run npm run build first.')
+                return
+            }
+
+            const stat = fs.statSync(filePath)
+            res.statusCode = 200
+            res.setHeader('Content-Type', 'application/zip')
+            res.setHeader('Content-Length', String(stat.size))
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="${fileName}"`
+            )
+            res.setHeader('Cache-Control', 'no-cache')
+
+            if (req.method === 'HEAD') {
+                res.end()
+                return
+            }
+
+            fs.createReadStream(filePath).pipe(res)
         })
 
         server.middlewares.use((req, res, next) => {
