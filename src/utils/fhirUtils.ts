@@ -27,18 +27,6 @@
         entry?: { resource: FHIRPerson }[]
     }
 
-    interface PersonAttributess {
-        id: string
-        firstName: string
-        lastName: string
-        birthDate: string
-        gender: string
-        phone: string
-        email: string
-        address: string
-        identifiers: Record<string, string>
-    }
-
     export type PersonAttributes = Record<string, any>
 
     export const convertToFHIRBundle = (
@@ -171,8 +159,11 @@
 
     export const extractPersonFromRawJSON = (
         data: Record<string, any>,
-        attributeMap: Record<string, string>
+        attributeMap: Record<string, string> | null
     ): PersonAttributes | null => {
+        if (!attributeMap || Object.keys(attributeMap).length === 0) {
+            return null
+        }
 
         const resolve = (expr: string): string => {
             if (!expr) return ''
@@ -185,13 +176,13 @@
             }
         }
 
-        // Dynamically extract all keys from fhirMap
+        // Dynamically extract all keys from attributeMap
         const person: PersonAttributes = {}
 
         Object.entries(attributeMap).forEach(([key, expr]) => {
             person[key] = resolve(expr)
         })
-        
+
         return person
     }
 

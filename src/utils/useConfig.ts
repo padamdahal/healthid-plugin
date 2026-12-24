@@ -1,62 +1,82 @@
 import { useState, useEffect } from 'react'
+import { useConfig as useDhis2Config, useDataEngine } from '@dhis2/app-runtime'
 
-interface Config {
+export interface IdentifierConfig {
+    label: string
+    system: string
+    routeId?: string
+    baseUrl?: string
+    authHeader?: string
+    method?: string
+    contentType?: string
+    queryString?: string
+    successAction?: string
+    fhirMap?: Record<string, string>
+    attributeMap?: Record<string, string>
+}
+
+export interface PluginConfig {
     healthIdSystemKey: string
-    identifiers: Record<string, {
-        label: string
-        system: string
-        routeId?: string
-        baseUrl?: string
+    routeId?: string | null
+    customUrl?: {
         authHeader?: string
-        method?: string
-        queryString?: string
-        successAction?: string
-        fhirMap?: Record<string, string>
-    }>
+        fhirBaseUrl?: string
+    }
+    identifiers: Record<string, IdentifierConfig>
     fieldMappings?: Record<string, string>
 }
 
 const useConfig = () => {
-    const [config,   setConfig]   = useState<Config | null>(null)
-    const [basePath, setBasePath] = useState<string>('')
-    const [loading,  setLoading]  = useState<boolean>(true)
-    const [error,    setError]    = useState<string | null>(null)
+    const { baseUrl } = useDhis2Config()
+    const engine = useDataEngine()
+
+    const basePath = (baseUrl || '').replace(/\/+$/, '')
+
+    const [config, setConfig] = useState<PluginConfig | null>(null)
+    const [loading, setLoading] = useState<boolean>(true)
+    const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
-        const pathname = window.location.pathname
-        let base = '/' + pathname.split('/').filter(Boolean)[0]
-        base = base === '/' ? '' : base
-        if (base === '/api') base = null
-
-        setBasePath(base)
+        let cancelled = false
 
         const fetchConfig = async () => {
+            setLoading(true)
+            setError(null)
+
             try {
-                const response = await fetch(`${base}/api/dataStore/healthidconnect/config`)
+                const result = (await engine.query({
+                    pluginConfig: {
+                        resource: 'dataStore/healthidconnect/config',
+                    },
+                })) as { pluginConfig?: PluginConfig }
 
-                if (!response.ok) {
-                    setError('Failed to fetch config: ' + response.statusText)
-                    return
-                }
+                if (cancelled) return
 
-                const data = await response.json()
+                const data = result?.pluginConfig
 
-                if (!data.healthIdSystemKey) {
+                if (!data || !data.healthIdSystemKey) {
                     setError('Health ID system is not configured...')
                     return
                 }
 
                 setConfig(data)
-
-            } catch (err) {
-                setError('Failed to fetch config...')
+            } catch (err: any) {
+                if (cancelled) return
+                const detail = err?.message ? `: ${err.message}` : '...'
+                setError(`Failed to fetch config${detail}`)
             } finally {
-                setLoading(false)
+                if (!cancelled) {
+                    setLoading(false)
+                }
             }
         }
 
         fetchConfig()
-    }, [])
+
+        return () => {
+            cancelled = true
+        }
+    }, [engine])
 
     return { config, basePath, loading, error }
 }

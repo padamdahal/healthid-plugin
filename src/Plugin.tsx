@@ -8,13 +8,11 @@ const Plugin = (props: IFormFieldPluginProps) => {
     const params = new URLSearchParams(window.location.search)
     const mode   = params.get('mode')?.toLowerCase() || 'search'
 
-    if(mode === 'search' || !mode){
-        return <HealthIdSearch {...props} />
-    }
-        
-    if (mode === 'create'){
+    if (mode === 'create') {
         return <HealthIdCreate {...props} />
     }
+
+    return <HealthIdSearch {...props} />
 }
 
 export default Plugin

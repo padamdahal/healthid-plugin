@@ -6,8 +6,10 @@ const config = {
 
     entryPoints: {
         app: './src/App.tsx',
-        plugin: './src/Plugin.tsx'
+        plugin: './src/Plugin.tsx',
     },
+
+    viteConfigExtensions: './viteExtensions.config.mjs',
 }
 
 module.exports = config
